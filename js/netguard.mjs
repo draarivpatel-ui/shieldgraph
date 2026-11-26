@@ -1,5 +1,5 @@
 // SSRF, egress allowlist, homoglyph host and exfiltration checks for URLs.
-import { shannonEntropy } from './util.mjs';
+import { shannonEntropy, binaryStringFromBytes } from './util.mjs';
 import { foldConfusables, decodePercent } from './deobfuscate.mjs';
 
 export const ALLOWED_SCHEMES = ['http:', 'https:'];
@@ -313,13 +313,22 @@ export function analyzeUrl(urlText, options = {}) {
     }
   }
   for (const secret of secrets) {
-    if (decodedUrl.includes(secret) || parsed.href.includes(encodeURIComponent(secret)) || host.includes(String(secret).toLowerCase())) {
+    // encodeURIComponent rejects lone surrogates, which a hostile or malformed
+    // secret string can carry. That must skip the encoded comparison, never
+    // abort the whole URL analysis.
+    let encodedSecret = null;
+    try {
+      encodedSecret = encodeURIComponent(secret);
+    } catch {
+      encodedSecret = null;
+    }
+    if (decodedUrl.includes(secret) || (encodedSecret !== null && parsed.href.includes(encodedSecret)) || host.includes(String(secret).toLowerCase())) {
       findings.push({ rule: 'secretExfil', severity: 'critical', message: 'URL contains a secret value read earlier in this session.' });
       break;
     }
     const secretBytes = [...new TextEncoder().encode(secret)];
     const hex = secretBytes.map((b) => b.toString(16).padStart(2, '0')).join('');
-    const b64 = btoa(String.fromCharCode(...secretBytes)).replace(/=+$/, '');
+    const b64 = btoa(binaryStringFromBytes(secretBytes)).replace(/=+$/, '');
     if (decodedUrl.toLowerCase().includes(hex.slice(0, 24)) || decodedUrl.includes(b64.slice(0, 16))) {
       findings.push({ rule: 'secretExfil', severity: 'critical', message: 'URL contains an encoded copy of a secret read earlier in this session.' });
       break;

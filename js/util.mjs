@@ -152,6 +152,18 @@ export function truncate(text, max = 120) {
   return s.length > max ? `${s.slice(0, max - 3)}...` : s;
 }
 
+// Turns bytes into a binary string in bounded chunks. A single spread of a
+// large byte array can exceed the engine argument limit, so every caller that
+// feeds btoa() goes through here instead of String.fromCharCode(...bytes).
+export function binaryStringFromBytes(bytes) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let out = '';
+  for (let i = 0; i < view.length; i += 8192) {
+    out += String.fromCharCode(...view.subarray(i, i + 8192));
+  }
+  return out;
+}
+
 // Longest common substring, capped so huge pages stay fast. The suffix
 // automaton makes each comparison linear in the two capped inputs instead of
 // quadratic, so provenance stays usable on long pages and commands.

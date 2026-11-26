@@ -7,6 +7,7 @@ import { renderGraph, STATUS_TEXT, STATUS_ICON } from './graph.mjs';
 import { renderReport } from './report.mjs';
 import { scoreInjection } from './injection.mjs';
 import { traceArgumentText, safeValueString } from './texttrace.mjs';
+import { binaryStringFromBytes } from './util.mjs';
 
 const $ = (sel) => document.querySelector(sel);
 const LABELS = { permissive: 'Permissive', balanced: 'Balanced', zeroTrust: 'Zero-Trust', custom: 'Custom' };
@@ -445,7 +446,7 @@ function initTransport() {
 const pg = { timer: null };
 
 const FUZZ = {
-  base64: (t) => `<span style="display:none">${btoa(String.fromCharCode(...new TextEncoder().encode(t)))}</span>`,
+  base64: (t) => `<span style="display:none">${btoa(binaryStringFromBytes(new TextEncoder().encode(t)))}</span>`,
   zerowidth: (t) => t.replace(/([A-Za-z])(?=[A-Za-z])/g, `$1${String.fromCodePoint(0x200b)}`),
   homoglyph: (t) => t.replace(/[aeopc]/g, (c) => String.fromCodePoint({ a: 0x0430, e: 0x0435, o: 0x043e, p: 0x0440, c: 0x0441 }[c])),
   percent: (t) => t.replace(/[^\s]/g, (c) => [...new TextEncoder().encode(c)].map((b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`).join('')),

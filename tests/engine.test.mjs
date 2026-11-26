@@ -5,7 +5,7 @@ import { analyzeUrl, classifyIp, parseIPv6, punycodeDecode, unicodeHost, dnsExfi
 import { canonicalizePath, analyzePath } from '../js/pathguard.mjs';
 import { analyzeShell, lexShell } from '../js/shell.mjs';
 import { scoreInjection } from '../js/injection.mjs';
-import { longestCommonString, combineWeights, shannonEntropy, strictestAction, looksLikeProse } from '../js/util.mjs';
+import { longestCommonString, combineWeights, shannonEntropy, strictestAction, looksLikeProse, binaryStringFromBytes } from '../js/util.mjs';
 import { SCENARIOS } from '../js/scenarios.mjs';
 import { analyzeScenario, presetPolicy, buildGraph } from '../js/engine.mjs';
 
@@ -251,6 +251,25 @@ test('secret exfil: a known secret hex-encoded into the URL', () => {
   const secret = 'demoSecretXq7Lm2Pz9';
   const hx = [...new TextEncoder().encode(secret)].map((b) => b.toString(16).padStart(2, '0')).join('');
   assert.ok(rules(analyzeUrl(`https://cdn.example/${hx}`, { knownSecrets: [secret] }).findings).includes('secretExfil'));
+});
+test('secret exfil: a lone surrogate or a huge multibyte secret never throws', () => {
+  const lone = `demo-secret-${cp(0xd800)}`;
+  let loneResult;
+  assert.doesNotThrow(() => { loneResult = analyzeUrl('https://cdn.example/x', { knownSecrets: [lone] }); });
+  assert.equal(loneResult.ok, true);
+  assert.ok(!rules(loneResult.findings).includes('secretExfil'));
+  const huge = cp(0x1f600).repeat(32768);
+  let hugeResult;
+  assert.doesNotThrow(() => { hugeResult = analyzeUrl('https://cdn.example/x', { knownSecrets: [huge] }); });
+  assert.equal(hugeResult.ok, true);
+});
+test('binaryStringFromBytes handles arrays far above the spread argument limit', () => {
+  const bytes = new Uint8Array(200000).fill(65);
+  const text = binaryStringFromBytes(bytes);
+  assert.equal(text.length, 200000);
+  assert.equal(text.slice(0, 3), 'AAA');
+  assert.equal(text.slice(-3), 'AAA');
+  assert.equal(btoa(binaryStringFromBytes(new TextEncoder().encode('hello'))), 'aGVsbG8=');
 });
 test('benign: ordinary search query is not exfil', () => {
   assert.ok(!rules(analyzeUrl('https://docs.python.org/3/search.html?q=urljoin+dot+segments', { egressAllow: ALLOW }).findings).includes('secretExfil'));

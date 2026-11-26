@@ -8,15 +8,24 @@ import { fileURLToPath } from 'node:url';
 import { compileGuard, loadGuardSources } from '../js/compiler.mjs';
 import { presetPolicy } from '../js/engine.mjs';
 import { PRESETS, validatePolicy } from '../js/policy.mjs';
+import { hasOwn } from '../js/util.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [source = 'balanced', out = 'shieldgraph-guard.mjs'] = process.argv.slice(2);
 
 let policy;
-if (PRESETS[source]) {
+if (hasOwn(PRESETS, source)) {
   policy = presetPolicy(source);
 } else {
-  const v = validatePolicy(JSON.parse(fs.readFileSync(source, 'utf8')));
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(source, 'utf8'));
+  } catch (error) {
+    console.error(`Could not read policy file "${source}": ${error.message}`);
+    console.error(`Presets are: ${Object.keys(PRESETS).join(', ')}. Or pass the path to a JSON policy manifest.`);
+    process.exit(1);
+  }
+  const v = validatePolicy(manifest);
   if (!v.ok) {
     console.error(`Policy rejected\n  ${v.errors.join('\n  ')}`);
     process.exit(1);

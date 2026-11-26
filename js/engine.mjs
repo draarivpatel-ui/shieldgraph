@@ -3,12 +3,13 @@
 import { PRESETS, PRESET_ORDER, TOOL_CATALOG, EFFECT_LABELS, validatePolicy, clonePolicy, prepareContext, evaluateCall, learnFromResult, appendHistoryEntry, recordQuotaCall } from './policy.mjs';
 import { scoreInjection } from './injection.mjs';
 import { deobfuscate } from './deobfuscate.mjs';
-import { actionRank } from './util.mjs';
+import { actionRank, hasOwn } from './util.mjs';
 
 export function presetPolicy(id) {
-  const preset = PRESETS[id];
-  if (!preset) throw new Error(`Unknown preset ${id}`);
-  const { policy } = validatePolicy(clonePolicy(preset));
+  // Own-property check: a value like "constructor" or "__proto__" must not
+  // resolve through Object.prototype and reach clonePolicy.
+  if (!hasOwn(PRESETS, id)) throw new Error(`Unknown preset ${id}`);
+  const { policy } = validatePolicy(clonePolicy(PRESETS[id]));
   return policy;
 }
 

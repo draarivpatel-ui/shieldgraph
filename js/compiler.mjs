@@ -101,6 +101,23 @@ function snapshotContext(context) {
   return copyContextValue(context, { keys: 0, active: new Set() }, 0);
 }
 
+// A call object with a throwing getter or Proxy trap is exactly the kind of
+// hostile input this guard exists for. Snapshot failures fail closed into a
+// guardError verdict instead of rejecting run() with the raw error.
+function snapshotCallSafe(input) {
+  try {
+    return snapshotCall(input);
+  } catch (error) {
+    let call;
+    try {
+      call = fallbackCall(input);
+    } catch {
+      call = Object.freeze({ tool: '', args: Object.freeze(Object.create(null)) });
+    }
+    return { call, verdict: guardErrorVerdict(error) };
+  }
+}
+
 /**
  * Wraps an agent's tool executor. Feed it the user's own words with addTrusted,
  * anything fetched or received with addUntrusted, then route every tool call
@@ -138,7 +155,7 @@ export function createGuard(options = {}) {
       return checkToolCall(call, quotaContext());
     },
     async run(input, execute) {
-      const snapshot = snapshotCall(input);
+      const snapshot = snapshotCallSafe(input);
       const call = snapshot.call;
       const verdict = snapshot.verdict || frozenVerdict(evaluateCall(call, quotaContext(), SHIELDGRAPH_POLICY));
       const decision = verdict.decision;

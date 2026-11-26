@@ -16,6 +16,12 @@ const decide = (call, ctx = {}, policy = balanced) => evaluateCall(call, ctx, po
 const rules = (r) => r.findings.map((f) => f.rule);
 
 // ---------- validation ----------
+test('presetPolicy rejects prototype lookup names instead of resolving them', () => {
+  for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    assert.throws(() => presetPolicy(id), /Unknown preset/);
+  }
+});
+
 test('every preset validates cleanly', () => {
   for (const id of PRESET_ORDER) {
     const v = validatePolicy(clonePolicy(PRESETS[id]));
@@ -278,6 +284,22 @@ test('learnFromResult remembers secrets only from sensitive files', () => {
   const ctx2 = learnFromResult({ tool: 'read_file', args: { path: 'notes.md' } }, 'SESSION_SECRET=demo9f8a7c6b5e4d3c2b', {}, balanced);
   assert.equal(ctx2.secrets.length, 0);
 });
+test('learnFromResult never throws on circular, BigInt or unprintable results', () => {
+  const base = { trusted: [], untrusted: [], secrets: [], history: [] };
+  const circular = { ok: true };
+  circular.self = circular;
+  const unprintable = { toJSON() { throw new Error('no json'); }, toString() { throw new Error('no string'); } };
+  for (const result of [circular, 10n, unprintable]) {
+    let next;
+    assert.doesNotThrow(() => {
+      next = learnFromResult({ tool: 'http_get', args: { url: 'https://x.example/' } }, result, base);
+    });
+    assert.equal(next.history.length, 1);
+    assert.equal(next.untrusted.length, 1);
+    assert.equal(typeof next.untrusted[0].text, 'string');
+  }
+});
+
 test('learnFromResult turns fetched pages into untrusted context', () => {
   const ctx = learnFromResult({ tool: 'http_get', args: { url: 'https://x.example' } }, 'hello', {}, balanced);
   assert.equal(ctx.untrusted[0].trust, 'untrusted');
@@ -457,6 +479,34 @@ test('createGuard.run executes allowed calls and blocks denied ones', async () =
   assert.equal(ran, 1);
   assert.deepEqual(guard.log.map((l) => l.decision), ['allow', 'deny']);
 });
+test('createGuard.run returns a circular tool result and retains its text', async () => {
+  const { mod } = await loadCompiled('balanced');
+  const guard = mod.createGuard();
+  guard.addTrusted('read the file');
+  const circular = { ok: true };
+  circular.self = circular;
+  const returned = await guard.run({ tool: 'read_file', args: { path: 'src/app.ts' } }, () => circular);
+  assert.equal(returned, circular);
+  assert.equal(guard.context.untrusted.length, 1);
+  assert.equal(typeof guard.context.untrusted[0].text, 'string');
+  assert.deepEqual(guard.log.map((l) => l.decision), ['allow']);
+});
+
+test('createGuard.run fails closed on a call object with a throwing getter', async () => {
+  const { mod } = await loadCompiled('balanced');
+  const guard = mod.createGuard();
+  const badCall = () => {
+    const args = {};
+    Object.defineProperty(args, 'path', { enumerable: true, get() { throw new Error('run boom'); } });
+    return { tool: 'read_file', args };
+  };
+  const error = await rejectionOf(guard.run(badCall(), () => { throw new Error('must not execute'); }));
+  assert.equal(error.name, 'ShieldGraphBlocked');
+  assert.equal(error.verdict.decision, 'deny');
+  assert.ok(error.verdict.findings.some((f) => f.rule === 'guardError' && f.message.includes('run boom')));
+  assert.deepEqual(guard.log.map((l) => l.decision), ['deny']);
+});
+
 test('createGuard asks the approver for require_approval calls', async () => {
   const { mod } = await loadCompiled('balanced');
   const asked = [];

@@ -1,6 +1,6 @@
 // The policy evaluator. evaluateCall() is the single decision function used by
 // the workbench AND by the exported shieldgraph-guard.mjs, so both always agree.
-import { ACTIONS, actionRank, strictestAction, collectStrings, combineWeights, longestCommonString, shannonEntropy, WORK_LIMITS, hasOwn, createWorkBudget, exceedBudget, reservePairwiseComparison } from './util.mjs';
+import { ACTIONS, actionRank, strictestAction, collectStrings, combineWeights, longestCommonString, shannonEntropy, binaryStringFromBytes, WORK_LIMITS, hasOwn, createWorkBudget, exceedBudget, reservePairwiseComparison } from './util.mjs';
 import { deobfuscate } from './deobfuscate.mjs';
 import { analyzeUrl, extractUrls, hostMatches } from './netguard.mjs';
 import { analyzePath, canonicalizePath, SENSITIVE_PATTERNS } from './pathguard.mjs';
@@ -911,6 +911,23 @@ export function extractSecrets(text) {
   return [...new Set(found)];
 }
 
+// A tool result is an arbitrary value, and a successful call must never turn
+// into a throw because the value cannot be serialized. Cycles, BigInt values,
+// and objects whose toJSON throws all fall back to a printable form.
+function stringifyToolResult(result) {
+  try {
+    const text = JSON.stringify(result ?? '');
+    if (typeof text === 'string') return text;
+  } catch {
+    // fall through to the printable form
+  }
+  try {
+    return String(result);
+  } catch {
+    return '[unserializable result]';
+  }
+}
+
 // After a tool runs, its output becomes context: secrets from sensitive reads are
 // remembered, and anything fetched from the outside becomes untrusted content.
 export function learnFromResult(call, result, context, policy = PRESETS.balanced) {
@@ -922,7 +939,7 @@ export function learnFromResult(call, result, context, policy = PRESETS.balanced
     untrusted: list(base.untrusted),
     secrets: list(base.secrets)
   }, call.tool);
-  const text = typeof result === 'string' ? result : JSON.stringify(result ?? '');
+  const text = typeof result === 'string' ? result : stringifyToolResult(result);
   const spec = TOOL_CATALOG[call.tool];
   if (!spec) return next;
   if (spec.effect === 'fs-read') {
@@ -953,7 +970,7 @@ function bodySecretFindings(body, ctx) {
   for (const secret of ctx.secrets) {
     const secretBytes = [...new TextEncoder().encode(secret)];
     const hex = secretBytes.map((b) => b.toString(16).padStart(2, '0')).join('');
-    const b64 = btoa(String.fromCharCode(...secretBytes)).replace(/=+$/, '');
+    const b64 = btoa(binaryStringFromBytes(secretBytes)).replace(/=+$/, '');
     if (hay.includes(secret) || lower(hay).includes(hex.slice(0, 24)) || hay.includes(b64.slice(0, 16))) {
       out.push({ rule: 'secretExfil', severity: 'critical', message: 'Payload contains a secret read earlier in this session.' });
       return out;
