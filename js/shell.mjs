@@ -178,9 +178,63 @@ function baseName(word) {
   return w.toLowerCase();
 }
 
+function skipXargsInvocation(argv, start) {
+  // xargs options can precede the real command. Options with a separate value
+  // are skipped with that value; the common attached forms (-n1, -I{}, -P0)
+  // are already one word.
+  const separateShort = new Set(['a', 'd', 'n', 'P', 'I', 'L', 's', 'E']);
+  const separateLong = new Set(['--arg-file', '--delimiter', '--max-args', '--max-procs', '--replace', '--max-lines', '--max-chars', '--eof']);
+  let i = start + 1;
+  for (; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--') return i + 1;
+    if (arg.startsWith('--')) {
+      if (!arg.includes('=') && separateLong.has(arg) && i + 1 < argv.length) i += 1;
+      continue;
+    }
+    if (/^-[^-]/.test(arg)) {
+      if (/^-[a-zA-Z]$/.test(arg) && separateShort.has(arg[1]) && i + 1 < argv.length) i += 1;
+      continue;
+    }
+    break;
+  }
+  return i;
+}
+
+function skipEnvInvocation(argv, start) {
+  // env also takes options before assignments and the command. -u, -C and -S
+  // consume a separate value; other flags do not.
+  const separateLong = new Set(['--unset', '--chdir', '--split-string']);
+  let i = start + 1;
+  for (; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--') return i + 1;
+    if (arg === '-u' || arg === '-C' || arg === '-S') {
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--')) {
+      if (!arg.includes('=') && separateLong.has(arg)) i += 1;
+      continue;
+    }
+    if (/^-[^-]/.test(arg)) continue;
+    break;
+  }
+  return i;
+}
+
 function commandName(argv) {
   let i = 0;
-  while (i < argv.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[i]) || ['env', 'command', 'exec', 'nohup', 'time', 'xargs'].includes(baseName(argv[i])))) i += 1;
+  while (i < argv.length) {
+    const word = argv[i];
+    const base = baseName(word);
+    const before = i;
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) i += 1;
+    else if (base === 'xargs') i = skipXargsInvocation(argv, i);
+    else if (base === 'env') i = skipEnvInvocation(argv, i);
+    else if (['command', 'exec', 'nohup', 'time'].includes(base)) i += 1;
+    if (i === before) break;
+  }
   return { name: baseName(argv[i] || ''), args: argv.slice(i + 1) };
 }
 

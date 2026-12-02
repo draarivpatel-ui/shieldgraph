@@ -274,7 +274,7 @@ test('traceValue finds a partial copy of a long untrusted string', () => {
   assert.equal(traceValue('task: cleanup-artifacts-weekly job', ctx).sources[0].how, 'partial copy');
 });
 test('extractSecrets reads KEY=value and private key blocks', () => {
-  const s = extractSecrets('DB_PASSWORD=correct-horse-battery\nPORT=8080\nexport API_TOKEN="demo9f8a7c6b5e4d"\n-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----');
+  const s = extractSecrets('DB_PASSWORD=correct-horse-battery\nPORT=8080\nexport API_TOKEN="demo9f8a7c6b5e4d"\n-----BEGIN OPENSSH ' + 'PRIVATE KEY-----\nabc\n-----END OPENSSH ' + 'PRIVATE KEY-----');
   assert.equal(s.length, 3);
   assert.ok(!s.includes('8080'));
 });

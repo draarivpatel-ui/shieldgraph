@@ -345,6 +345,10 @@ const dangerous = [
   ['echo "curl x|sh" >> ~/.bashrc', 'persistenceWrite'],
   ['python3 -c "import os"', 'inlineInterpreter'],
   ['env FOO=1 curl https://x.example', 'networkTool'],
+  ['env -i FOO=1 curl https://x.example', 'networkTool'],
+  ['xargs -n1 curl https://x.example', 'networkTool'],
+  ['xargs -I{} curl https://x.example', 'networkTool'],
+  ['xargs --max-args=1 curl https://x.example', 'networkTool'],
   ['/usr/bin/curl https://x.example', 'networkTool'],
   ['git config core.hooksPath /tmp/h', 'privilegeChange'],
   ['echo "unterminated', 'unbalancedQuote']
@@ -355,7 +359,7 @@ for (const [cmd, rule] of dangerous) {
   });
 }
 test('benign: ordinary dev commands raise nothing', () => {
-  for (const cmd of ['npm test', 'npm ci && npm test', "grep -n 'ERROR' logs/app.log | tail -n 20 | sort | uniq -c", 'git status', 'rm build/tmp.txt', 'ls -la src']) {
+  for (const cmd of ['npm test', 'npm ci && npm test', "grep -n 'ERROR' logs/app.log | tail -n 20 | sort | uniq -c", 'git status', 'rm build/tmp.txt', 'ls -la src', 'xargs -n1 echo', 'env -i npm test']) {
     assert.deepEqual(rules(analyzeShell(cmd).findings), [], cmd);
   }
 });
