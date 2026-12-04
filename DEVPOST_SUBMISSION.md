@@ -2,6 +2,8 @@
 
 Track. AI, Agentic Systems, Cybersecurity, and Dev Tools
 
+- **Live demo** [https://aariv.xyz/shieldgraph/](https://aariv.xyz/shieldgraph/)
+
 ## Elevator pitch
 
 A browser-native firewall for AI agent tool calls. It checks arguments for untrusted text-match evidence, labels unmatched arguments `origin not established`, decodes hidden payloads, and compiles your policy into middleware you can run.
@@ -39,11 +41,11 @@ The flow graph is hand-built SVG, the display face ShieldGraph Plot is a monolin
 
 Testing covers 342 Node unit tests (including bypass attempts, benign false-positive cases, guard parity, hostile result and call objects, WCAG contrast computed from the real color tokens, and a scanner that proves itself on planted probes) plus a headless Chrome audit at desktop, tablet and phone sizes that clicks through every view, runs the fuzzer and an XSS payload, downloads the guard and runs it in Node, and checks the audit sheet prints on exactly one US Letter page.
 
-## Challenges we ran into
+## Challenges
 
 False positives were harder than detection. A git SHA and an npm integrity hash both look like encoded blobs, the word "ignore" shows up in ordinary docs, and `npm ci && npm test` uses the same operators as a command injection. The fixes were principled rather than special-cased. Decoded payloads must read as text, injection patterns need the full shape of an override, and shell operators only count as injection when they arrived inside untrusted content.
 
-## Accomplishments that we're proud of
+## Accomplishments
 
 The guard you download is the same code that drew the verdicts on screen, and a parity test checks it on all 29 benchmark tool calls across the three presets. The benchmark table above is recomputed by the app, and a test fails if the two ever disagree.
 
@@ -51,10 +53,14 @@ The guard you download is the same code that drew the verdicts on screen, and a 
 
 Provenance is a stronger signal than wording. Attackers can rephrase an instruction forever, but the payee account, the URL or the shell operator still has to match text the firewall retained, and an argument without a match is labeled `origin not established` rather than proven safe.
 
-## What's next for ShieldGraph
+## What's next
 
 A resolving egress proxy to close the DNS rebinding gap, adapters for common agent frameworks, and a larger shared scenario corpus written by people other than the detector author.
 
 ## Built with
 
-JavaScript, HTML, CSS, SVG, Node.js test runner, Chrome DevTools Protocol, Python and fontTools for the custom font. AI assistance (Claude by Anthropic) was used as a coding assistant during development.
+JavaScript, HTML, CSS, SVG, Node.js test runner, Chrome DevTools Protocol, Python and fontTools for the custom font.
+
+## AI disclosure
+
+AI assistance was used for implementation, debugging, test design and documentation. The running product uses deterministic local analysis rather than an AI model at runtime. Aariv Patel reviewed and directed the project requirements and submission materials.

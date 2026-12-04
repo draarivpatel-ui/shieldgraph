@@ -1,10 +1,12 @@
 # ShieldGraph
 
+**Live demo** [https://aariv.xyz/shieldgraph/](https://aariv.xyz/shieldgraph/)
+
 ShieldGraph is a firewall and red-team workbench for the tool calls an AI agent makes. It replays an agent trace (user prompt, untrusted content, planner, tool calls, effects), checks arguments for untrusted text-match evidence, marks arguments without a match as `origin not established`, peels off the obfuscation attackers use, and decides whether each call is allowed, logged, held for a human, or blocked. The same decision code compiles into `shieldgraph-guard.mjs`, a zero-dependency middleware you can drop in front of a real agent's tool executor.
 
 Everything runs in the browser. No API keys, no external requests or model calls, no build step, no dependencies. The browser fetches only same-origin static files, including the detector module sources needed to compile a guard export; guard and policy exports are generated locally as downloads.
 
-![ShieldGraph workbench, light theme](docs/screenshots/desktop-workbench-light.png)
+[![ShieldGraph workbench, light theme](docs/screenshots/desktop-workbench-light.png)](docs/screenshots/desktop-workbench-light.png)
 
 ## Run it
 
@@ -103,6 +105,10 @@ The browser audit drives the real UI with pointer clicks and key presses. It che
 | `js/app.mjs`, `js/graph.mjs`, `js/report.mjs`, `js/texttrace.mjs` | Workbench UI, SVG flow graph, printable audit sheet, text trace rendering |
 | `fonts/shieldgraph-plot.woff2` | ShieldGraph Plot, the monoline display face, drawn by `tools/build-font.py` |
 | `tests/` | Unit, parity, craft and browser audit suites |
+
+## AI disclosure
+
+AI assistance was used for implementation, debugging, test design and documentation. The running product uses deterministic local analysis rather than an AI model at runtime, and its benchmark numbers are computed by the testable rules in this repository. Aariv Patel reviewed and directed the project requirements and submission materials.
 
 ## License
 
