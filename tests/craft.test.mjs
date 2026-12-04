@@ -78,9 +78,10 @@ test('a strict Content Security Policy forbids every outside origin', () => {
   assert.doesNotMatch(m[1], /unsafe-inline|unsafe-eval|https?:/);
 });
 test('UI code and styles reference no outside URL', () => {
-  // The SVG namespace is an identifier and the social card is fetched by link-preview crawlers, never by the page.
+  // The SVG namespace is an identifier; the social card and the canonical og:url address are read by
+  // link-preview crawlers, never requested by the page.
   for (const file of ['index.html', 'styles.css', 'js/app.mjs', 'js/graph.mjs', 'js/report.mjs', 'js/compiler.mjs']) {
-    const urls = (read(file).match(/https?:\/\/[^\s"'`)]+/g) || []).filter((u) => !u.startsWith('http://www.w3.org/2000/svg') && u !== 'https://aariv.xyz/shieldgraph/docs/og-preview.png');
+    const urls = (read(file).match(/https?:\/\/[^\s"'`)]+/g) || []).filter((u) => !u.startsWith('http://www.w3.org/2000/svg') && u !== 'https://aariv.xyz/shieldgraph/docs/og-preview.png' && u !== 'https://aariv.xyz/shieldgraph/');
     assert.deepEqual(urls, [], file);
   }
 });
