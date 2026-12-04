@@ -78,8 +78,9 @@ test('a strict Content Security Policy forbids every outside origin', () => {
   assert.doesNotMatch(m[1], /unsafe-inline|unsafe-eval|https?:/);
 });
 test('UI code and styles reference no outside URL', () => {
+  // The SVG namespace is an identifier and the social card is fetched by link-preview crawlers, never by the page.
   for (const file of ['index.html', 'styles.css', 'js/app.mjs', 'js/graph.mjs', 'js/report.mjs', 'js/compiler.mjs']) {
-    const urls = (read(file).match(/https?:\/\/[^\s"'`)]+/g) || []).filter((u) => !u.startsWith('http://www.w3.org/2000/svg'));
+    const urls = (read(file).match(/https?:\/\/[^\s"'`)]+/g) || []).filter((u) => !u.startsWith('http://www.w3.org/2000/svg') && u !== 'https://aariv.xyz/shieldgraph/docs/og-preview.png');
     assert.deepEqual(urls, [], file);
   }
 });
@@ -211,11 +212,11 @@ test('README screenshots and the social card are real PNG files in docs', () => 
   }
 });
 
-test('social cards point at the local card image and never at an outside host', () => {
+test('social cards point at the card image on the live site host and never at an outside host', () => {
   for (const tag of ['property="og:image"', 'name="twitter:image"']) {
     const m = html.match(new RegExp(`<meta ${tag} content="([^"]+)"`));
     assert.ok(m, tag);
-    assert.equal(m[1], 'docs/og-preview.png');
+    assert.equal(m[1], 'https://aariv.xyz/shieldgraph/docs/og-preview.png');
   }
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
 });
