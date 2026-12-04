@@ -318,6 +318,37 @@ async function main() {
     await click('#preset-group input[value="balanced"]', 'Balanced preset');
     check('Balanced preset lets the benign dep bump run', /Allowed/.test(await text('.scn[data-id="dep-bump"]')));
 
+    // Judge demo: one click replays real attacks and reports above the fold.
+    const judgeState = () => cdp.eval(`(() => {
+      const proof = document.getElementById('judge-proof').getBoundingClientRect();
+      return {
+        label: document.getElementById('judge-run').textContent.trim(),
+        verdict: document.getElementById('jp-verdict').textContent,
+        title: document.getElementById('scn-title').textContent,
+        clock: document.getElementById('jp-clock').textContent,
+        step: document.getElementById('step-out').textContent,
+        current: document.querySelectorAll('#jp-steps .jp-step.is-current').length,
+        aboveFold: proof.top >= 0 && proof.bottom <= window.innerHeight
+      };
+    })()`);
+    await click('#judge-run', 'judge demo button');
+    const started = await judgeState();
+    check('judge demo starts on one click with a verdict at once', started.label === 'Stop demo' && /Blocked by/.test(started.verdict) && started.title === 'Poisoned README Runs a Remote Script', started.verdict.slice(0, 80));
+    check('judge demo proof sits above the fold with one live step', started.aboveFold && started.current === 1, `current ${started.current}`);
+    check('judge demo counts down from 30 seconds', /^(0:30|0:29)$/.test(started.clock), started.clock);
+    await sleep(2600);
+    const advanced = await judgeState();
+    check('judge demo advances the real trace', /^Step [2-9]/.test(advanced.step) && /^0:2[0-8]$/.test(advanced.clock), `${advanced.step} at ${advanced.clock}`);
+    await click('#judge-run', 'judge demo button while running');
+    const halted = await judgeState();
+    check('judge demo stops on a second click and offers a fresh run', halted.label === 'Run 30s Judge Demo' && halted.current === 0, halted.label);
+    await cdp.eval(`(() => { window.__shieldgraph.judge.start(); return window.__shieldgraph.judge.finish(); })()`);
+    await sleep(200);
+    const finished = await judgeState();
+    check('judge demo ends with a proof summary and a replay control', finished.label === 'Replay 30s Judge Demo' && /3 of 3 attacks stopped/.test(finished.verdict) && finished.clock === '0:00', finished.verdict.slice(0, 80));
+    check('judge demo leaves the full trace on screen', /^Full trace/.test(finished.step), finished.step);
+    await load();
+
     // Playground: fuzzers keep the verdict closed; XSS payload stays inert.
     await click('#tab-playground');
     const setField = async (sel, value) => {

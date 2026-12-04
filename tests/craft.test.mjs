@@ -157,6 +157,69 @@ test('skip link targets the main region', () => {
   assert.match(html, /<main id="main"/);
 });
 
+// ---------- judge demo and README assets ----------
+
+test('the judge demo is one labelled button that controls a live proof region', () => {
+  const button = html.match(/<button[^>]*id="judge-run"[^>]*>([\s\S]*?)<\/button>/);
+  assert.ok(button);
+  assert.match(button[0], /class="btn btn-primary judge-run"/);
+  assert.match(button[0], /aria-controls="judge-proof"/);
+  assert.match(button[0], /<span>Run 30s Judge Demo<\/span>/);
+  assert.match(html, /<div class="judge-proof" id="judge-proof">/);
+  assert.match(html, /<div class="jp-verdict" id="jp-verdict" aria-live="polite">/);
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'document ids must stay unique');
+});
+
+test('the judge demo opens on a one-sentence problem statement', () => {
+  const claim = html.match(/<p class="judge-problem" id="judge-claim">([^<]+)<\/p>/);
+  assert.ok(claim);
+  assert.equal(claim[1].split(/[.!?]/).filter((part) => part.trim()).length, 1, claim[1]);
+  assert.ok(claim[1].length <= 120, `${claim[1].length} characters`);
+});
+
+test('the judge demo replays real scenarios through the engine', async () => {
+  const app = read('js/app.mjs');
+  const ids = [...app.matchAll(/const JUDGE = \{ totalMs: (\d+), scenarios: \[([^\]]+)\] \};/g)];
+  assert.equal(ids.length, 1);
+  const [, total, list] = ids[0];
+  assert.equal(total, '30000');
+  const scenarios = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.equal(scenarios.length, 3);
+  const { analyzeScenario, presetPolicy } = await import('../js/engine.mjs');
+  for (const id of scenarios) {
+    const scenario = SCENARIOS.find((s) => s.id === id);
+    assert.ok(scenario, id);
+    assert.equal(scenario.label, 'attack', id);
+    const run = analyzeScenario(scenario, presetPolicy('balanced'));
+    assert.ok(['deny', 'require_approval'].includes(run.verdict), `${id} is ${run.verdict}`);
+  }
+  for (const name of ['renderJudge', 'startJudge', 'stopJudge', 'finishJudge']) assert.ok(app.includes(`function ${name}(`), name);
+});
+
+function pngSize(file) {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('latin1', 1, 4), 'PNG', `${file} is not a PNG`);
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+}
+
+test('README screenshots and the social card are real PNG files in docs', () => {
+  for (const name of ['workbench', 'judge-demo', 'playground', 'og-preview']) {
+    const size = pngSize(path.join(root, 'docs', `${name}.png`));
+    assert.deepEqual(size, name === 'og-preview' ? [1200, 630] : [1440, 900], name);
+    assert.ok(read('README.md').includes(`docs/${name}.png`), `README does not embed docs/${name}.png`);
+  }
+});
+
+test('social cards point at the local card image and never at an outside host', () => {
+  for (const tag of ['property="og:image"', 'name="twitter:image"']) {
+    const m = html.match(new RegExp(`<meta ${tag} content="([^"]+)"`));
+    assert.ok(m, tag);
+    assert.equal(m[1], 'docs/og-preview.png');
+  }
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+});
+
 // ---------- stylesheet contract ----------
 
 test('focus rings are visible and themed', () => {
@@ -309,6 +372,7 @@ test('every character of every heading the UI renders has a glyph', () => {
     'Payload analysis', 'Arguments', 'Instruction', 'Injection signals', 'De-obfuscation', 'Raw content', 'Plan',
     'Context taint', 'Decoded path', 'Decoded cmd', 'Decoded url', 'Decoded markdown', 'Decoded body', 'Decoded to_account',
     'ShieldGraph Security Audit', 'Detection by policy', 'Scenario results under Custom from Zero-Trust', 'Rule set', 'Egress allowlist',
+    'A single poisoned README can talk an AI agent into running a stranger\'s command in your shell.',
     ...SCENARIOS.map((s) => s.title)
   ];
   for (const text of headings) for (const ch of text) assert.ok(glyphs.has(ch.codePointAt(0)), `${JSON.stringify(ch)} in "${text}"`);

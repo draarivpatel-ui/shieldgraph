@@ -371,6 +371,54 @@ main { outline: none; }
 .diff { display: grid; gap: 8px; }
 .payload { display: grid; gap: 6px; }
 
+/* ---------- judge demo strip ---------- */
+
+.judge {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: center;
+  padding: 18px 20px;
+  background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--ink); border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.judge-pitch { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.judge-problem {
+  font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.012em;
+  max-width: 30ch; text-wrap: balance;
+}
+.judge-lead { color: var(--ink-2); font-size: 0.95rem; max-width: 58ch; }
+.judge-run { margin-top: 6px; min-height: 46px; padding: 0 20px; font-size: 1rem; gap: 10px; }
+.judge-run svg { width: 20px; height: 20px; }
+
+.judge-proof {
+  display: grid; gap: 10px; min-width: 0; padding: 14px 16px;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 8px;
+}
+.jp-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.jp-phase { font-size: 0.86rem; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.jp-clock { flex: none; font: 600 1.08rem/1 var(--font-mono); color: var(--ink); min-width: 3.1em; text-align: right; }
+.jp-track {
+  position: relative; height: 6px; border-radius: 3px; overflow: hidden;
+  background: var(--panel-2); border: 1px solid var(--rule);
+}
+.jp-fill { position: absolute; inset: 0 auto 0 0; display: block; width: calc(var(--v, 0) * 1%); background: var(--ink); }
+.jp-verdict { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.jp-mark {
+  display: inline-grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%;
+  background: var(--st-bg); color: var(--st); border: 1px solid color-mix(in srgb, var(--st) 40%, transparent);
+}
+.jp-mark .ico { width: 22px; height: 22px; }
+.jp-text { display: grid; gap: 2px; min-width: 0; }
+.jp-line { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.jp-detail { font-size: 0.84rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.jp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.jp-step { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 24px; font-size: 0.85rem; color: var(--ink-3); }
+.jp-step .ico { width: 16px; height: 16px; }
+.jp-step-t { overflow-wrap: anywhere; }
+.jp-state { font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+.jp-step.is-current { color: var(--ink); font-weight: 600; }
+.jp-step.is-done { color: var(--ink-2); }
+.jp-step.is-current .jp-state { color: var(--ink); }
+
 table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
 th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--rule); }
 thead th { font-size: 0.78rem; font-weight: 600; color: var(--ink-2); border-bottom: 1.5px solid var(--rule-strong); white-space: nowrap; }
@@ -478,6 +526,8 @@ textarea[aria-invalid="true"] { border-color: var(--deny); }
   .scn-list { display: flex; gap: 8px; flex: none; }
   .scn-list li { flex: none; width: 212px; scroll-snap-align: start; }
   .scn { height: 100%; border-color: var(--rule); background: var(--panel); }
+  .judge { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+  .judge-problem { font-size: 1.28rem; }
   .view-playground, .view-policy { grid-template-columns: minmax(0, 1fr); }
   .pg-result { position: static; }
   .facts { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 18px; }

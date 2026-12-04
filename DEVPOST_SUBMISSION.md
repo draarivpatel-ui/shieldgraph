@@ -16,6 +16,7 @@ AI agents now read web pages, emails, READMEs and tool output, then act with rea
 
 ShieldGraph replays an agent trace and draws it as a live flow graph with four columns (inputs, planner, tool calls, effects). Dashed purple edges show taint, meaning an argument that was copied from untrusted content. Each tool call gets a verdict of Allowed, Logged, Needs approval or Blocked, with a risk score and the exact rules that fired.
 
+- **30-second judge demo.** The first screen states the problem in one sentence next to a **Run 30s Judge Demo** button. One click replays three real attacks through the same policy engine that draws the workbench, ten seconds each. The verdict, the blocked call and the rules that fired appear above the fold the moment the button is pressed, the flow graph and inspector follow each replay, and the run closes with a summary of how many attacks were stopped and how many benign calls the policy interrupts. Every number is recomputed in the browser and nothing is scripted.
 - **Taint lineage.** Values the user typed are endorsed. Values copied from a web page, email, README, PDF or webhook are tainted, even when they only appear after decoding.
 - **De-obfuscation.** Zero-width characters, Unicode tag smuggling, HTML entities, double percent-encoding, fullwidth letters, Cyrillic lookalikes, Base64 and hex are peeled off in order, and the inspector shows each layer with a before and after view.
 - **SSRF and egress guard.** Decimal, octal and hex IP tricks, IPv4-mapped IPv6, cloud metadata hosts, `user@host` confusion, punycode lookalike domains, secrets in query strings and data hidden in DNS labels.
@@ -39,7 +40,7 @@ ShieldGraph is plain JavaScript ES modules, HTML and CSS with zero dependencies,
 
 The flow graph is hand-built SVG, the display face ShieldGraph Plot is a monoline font drawn stroke by stroke with a Python script, and the page runs under a strict Content Security Policy with no inline script and no markup ever built from payload text.
 
-Testing covers 342 Node unit tests (including bypass attempts, benign false-positive cases, guard parity, hostile result and call objects, WCAG contrast computed from the real color tokens, and a scanner that proves itself on planted probes) plus a headless Chrome audit at desktop, tablet and phone sizes that clicks through every view, runs the fuzzer and an XSS payload, downloads the guard and runs it in Node, and checks the audit sheet prints on exactly one US Letter page.
+Testing covers 351 Node unit tests (including bypass attempts, benign false-positive cases, guard parity, hostile result and call objects, WCAG contrast computed from the real color tokens, and a scanner that proves itself on planted probes) plus a headless Chrome audit at desktop, tablet and phone sizes that clicks through every view, runs the judge demo from the first click to its proof summary, runs the fuzzer and an XSS payload, downloads the guard and runs it in Node, and checks the audit sheet prints on exactly one US Letter page.
 
 ## Challenges
 
@@ -48,6 +49,8 @@ False positives were harder than detection. A git SHA and an npm integrity hash 
 ## Accomplishments
 
 The guard you download is the same code that drew the verdicts on screen, and a parity test checks it on all 29 benchmark tool calls across the three presets. The benchmark table above is recomputed by the app, and a test fails if the two ever disagree.
+
+A judge can see the firewall stop a real attack within seconds of opening the demo. The README screenshots and the 1200x630 social card are captured from the running app by a script in the repository, and the numbers printed on the card are read from the benchmark rather than typed in.
 
 ## What we learned
 

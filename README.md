@@ -2,11 +2,17 @@
 
 **Live demo** [https://aariv.xyz/shieldgraph/](https://aariv.xyz/shieldgraph/)
 
+Open the demo and press **Run 30s Judge Demo**. One click replays three real attacks through the policy engine on the page, ten seconds each, and shows the verdict for every tool call above the fold. Nothing is scripted. Each verdict is recomputed in your browser, and the run ends with a proof summary.
+
+[![The judge demo replaying a poisoned README attack, with the blocked call and the rules that fired](docs/judge-demo.png)](docs/judge-demo.png)
+
+| Workbench | Red-team playground |
+| --- | --- |
+| [![ShieldGraph workbench, light theme](docs/workbench.png)](docs/workbench.png) | [![Red-team playground, dark theme](docs/playground.png)](docs/playground.png) |
+
 ShieldGraph is a firewall and red-team workbench for the tool calls an AI agent makes. It replays an agent trace (user prompt, untrusted content, planner, tool calls, effects), checks arguments for untrusted text-match evidence, marks arguments without a match as `origin not established`, peels off the obfuscation attackers use, and decides whether each call is allowed, logged, held for a human, or blocked. The same decision code compiles into `shieldgraph-guard.mjs`, a zero-dependency middleware you can drop in front of a real agent's tool executor.
 
 Everything runs in the browser. No API keys, no external requests or model calls, no build step, no dependencies. The browser fetches only same-origin static files, including the detector module sources needed to compile a guard export; guard and policy exports are generated locally as downloads.
-
-[![ShieldGraph workbench, light theme](docs/screenshots/desktop-workbench-light.png)](docs/screenshots/desktop-workbench-light.png)
 
 ## Run it
 
@@ -15,6 +21,15 @@ node tools/serve.mjs          # then open http://127.0.0.1:8737/
 ```
 
 Node.js 22 or newer is required for the tests, guard build and generated middleware runtime. Any static file server works for the page. ES modules do not load from `file://`, so open it over HTTP.
+
+## Judge demo in 30 seconds
+
+The first screen states the problem in one sentence and offers **Run 30s Judge Demo**. Pressing it replays three attacks from the corpus, one every ten seconds, on the same engine and policy preset that the rest of the workbench uses.
+
+- The proof panel shows the verdict the moment the button is pressed, then the blocked call and up to three rules that fired for it.
+- The flow graph, the scenario list and the inspector follow along, so each replay is the real workbench state and not a separate animation.
+- The run closes with a summary of how many attacks were stopped and how many benign calls the active policy interrupts.
+- Changing the preset, picking a scenario or pressing a transport control stops the demo, and a second click on the button stops it early.
 
 ## What it does
 
@@ -83,11 +98,19 @@ ShieldGraph is deterministic static and taint analysis of recorded traces. It is
 ## Tests
 
 ```sh
-npm test         # 342 Node unit tests (engine, policy and guard parity, craft)
+npm test         # 351 Node unit tests (engine, policy and guard parity, craft)
 npm run audit    # headless Chrome audit at 1440x900, 820x1180 and 390x844
 ```
 
-The browser audit drives the real UI with pointer clicks and key presses. It checks overflow and touch targets in both themes, keyboard flows, the obfuscation fuzzer, an XSS payload that must stay inert, invalid and valid policy edits, guard and policy downloads (the downloaded guard is then imported and run in Node), a one-page US Letter print in both themes, reduced motion, reload restore, and zero console errors, failed requests or outside requests.
+The browser audit drives the real UI with pointer clicks and key presses. It checks overflow and touch targets in both themes, keyboard flows, the one-click judge demo from start to proof summary, the obfuscation fuzzer, an XSS payload that must stay inert, invalid and valid policy edits, guard and policy downloads (the downloaded guard is then imported and run in Node), a one-page US Letter print in both themes, reduced motion, reload restore, and zero console errors, failed requests or outside requests.
+
+The README screenshots and the 1200x630 social card are captured from the running app.
+
+```sh
+node tools/capture-docs.mjs  # writes docs/workbench.png, docs/judge-demo.png, docs/playground.png and docs/og-preview.png
+```
+
+The numbers on the social card are read from the benchmark, so the card cannot drift from the table above.
 
 ## Project layout
 
@@ -104,6 +127,8 @@ The browser audit drives the real UI with pointer clicks and key presses. It che
 | `js/scenarios.mjs` | The 14 labeled scenarios |
 | `js/app.mjs`, `js/graph.mjs`, `js/report.mjs`, `js/texttrace.mjs` | Workbench UI, SVG flow graph, printable audit sheet, text trace rendering |
 | `fonts/shieldgraph-plot.woff2` | ShieldGraph Plot, the monoline display face, drawn by `tools/build-font.py` |
+| `tools/capture-docs.mjs` | Captures the README screenshots and the social card from the running app |
+| `docs/` | README screenshots, the 1200x630 social card and the audit screenshots |
 | `tests/` | Unit, parity, craft and browser audit suites |
 
 ## AI disclosure

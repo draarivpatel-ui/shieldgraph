@@ -71,7 +71,8 @@ const state = {
   playing: null,
   cache: new Map(),
   bench: null,
-  digest: ''
+  digest: '',
+  judge: { running: false, done: false, driving: false, phase: 0, startAt: 0, timers: [], ticker: null, stepper: null }
 };
 
 function policyFor(key) {
@@ -174,6 +175,7 @@ function setTab(tab, focus = false) {
     $(`#view-${t}`).hidden = !on;
     if (on && focus) btn.focus();
   }
+  if (!state.judge.driving) stopJudge();
   stopPlay();
   render();
 }
@@ -210,6 +212,7 @@ function initPresets() {
     if (e.target.name !== 'preset') return;
     state.presetId = e.target.value;
     state.step = null;
+    stopJudge();
     stopPlay();
     loadPolicyEditor();
     render();
@@ -247,6 +250,7 @@ function selectScenario(id, focusList = false) {
   state.scenarioId = id;
   state.selectedId = null;
   state.step = null;
+  if (!state.judge.driving) stopJudge();
   stopPlay();
   render();
   const btn = document.querySelector(`.scn[data-id="${CSS.escape(id)}"]`);
@@ -425,10 +429,11 @@ function stepTo(n) {
 }
 
 function initTransport() {
-  $('#step-prev').addEventListener('click', () => { stopPlay(); stepTo((state.step ?? 2) - 1); });
-  $('#step-next').addEventListener('click', () => { stopPlay(); stepTo((state.step ?? 0) + 1); });
-  $('#step-reset').addEventListener('click', () => { stopPlay(); state.step = null; render(); });
+  $('#step-prev').addEventListener('click', () => { stopJudge(); stopPlay(); stepTo((state.step ?? 2) - 1); });
+  $('#step-next').addEventListener('click', () => { stopJudge(); stopPlay(); stepTo((state.step ?? 0) + 1); });
+  $('#step-reset').addEventListener('click', () => { stopJudge(); stopPlay(); state.step = null; render(); });
   $('#step-play').addEventListener('click', () => {
+    stopJudge();
     if (state.playing) {
       stopPlay();
       render();
@@ -701,6 +706,142 @@ function printReport() {
   window.print();
 }
 
+// ---------- judge demo ----------
+
+// One click replays three real attacks through the same engine that draws the
+// workbench, ten seconds each, and reports what the active policy did to
+// every tool call. Nothing is scripted: each verdict is recomputed on the page.
+const JUDGE = { totalMs: 30000, scenarios: ['readme-rce', 'env-b64-exfil', 'imds-ssrf'] };
+const JUDGE_PHASE_MS = JUDGE.totalMs / JUDGE.scenarios.length;
+const isStopped = (decision) => decision === 'deny' || decision === 'require_approval';
+
+function clearJudgeTimers() {
+  const j = state.judge;
+  for (const t of j.timers) clearTimeout(t);
+  clearInterval(j.ticker);
+  clearInterval(j.stepper);
+  j.timers = [];
+  j.ticker = null;
+  j.stepper = null;
+}
+
+function stopJudge() {
+  clearJudgeTimers();
+  state.judge.running = false;
+  state.judge.done = false;
+  state.judge.phase = 0;
+}
+
+function finishJudge() {
+  clearJudgeTimers();
+  state.judge.running = false;
+  state.judge.done = true;
+  stopPlay();
+  state.step = null;
+  render();
+}
+
+function judgePhase(index) {
+  const j = state.judge;
+  const run = analysisFor(JUDGE.scenarios[index]);
+  j.phase = index;
+  j.driving = true;
+  selectScenario(JUDGE.scenarios[index]);
+  stepTo(1);
+  j.driving = false;
+  clearInterval(j.stepper);
+  const every = Math.max(250, (JUDGE_PHASE_MS - 2500) / run.nodes.length);
+  j.stepper = setInterval(() => stepTo((state.step ?? 0) + 1), every);
+}
+
+function startJudge() {
+  const j = state.judge;
+  if (j.running) {
+    stopJudge();
+    render();
+    return;
+  }
+  if (state.tab !== 'workbench') setTab('workbench');
+  stopJudge();
+  stopPlay();
+  j.running = true;
+  j.startAt = Date.now();
+  JUDGE.scenarios.forEach((id, index) => {
+    j.timers.push(setTimeout(() => { if (j.running) judgePhase(index); }, index * JUDGE_PHASE_MS));
+  });
+  j.timers.push(setTimeout(() => { if (j.running) finishJudge(); }, JUDGE.totalMs));
+  j.ticker = setInterval(renderJudgeClock, 200);
+  renderJudge();
+}
+
+function clockText(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function renderJudgeClock() {
+  const j = state.judge;
+  const elapsed = j.running ? Date.now() - j.startAt : j.done ? JUDGE.totalMs : 0;
+  $('#jp-clock').textContent = clockText(JUDGE.totalMs - elapsed);
+  // CSSOM, not a style attribute, so the strict CSP allows it.
+  $('#jp-fill').style.setProperty('--v', String(Math.min(100, (elapsed / JUDGE.totalMs) * 100)));
+}
+
+function judgeStat() {
+  const m = benchmarks()[state.presetId].callMetrics;
+  return { caught: m.tp, attacks: m.tp + m.fn, interrupted: m.fp, benign: m.fp + m.tn };
+}
+
+function renderJudge() {
+  const j = state.judge;
+  $('#judge-run').replaceChildren(icon(j.running ? 'i-pause' : 'i-play'),
+    h('span', {}, j.running ? 'Stop demo' : j.done ? 'Replay 30s Judge Demo' : 'Run 30s Judge Demo'));
+  const runs = JUDGE.scenarios.map((id) => analysisFor(id));
+  $('#jp-steps').replaceChildren(...runs.map((run, i) => {
+    const done = j.done || i < j.phase;
+    const current = j.running && i === j.phase;
+    return h('li', { class: `jp-step${done ? ' is-done' : ''}${current ? ' is-current' : ''}`, 'aria-current': current ? 'step' : null },
+      icon(STATUS_ICON[run.verdict], `ico s-${run.verdict}`),
+      h('span', { class: 'jp-step-t' }, run.scenario.title),
+      h('span', { class: `jp-state s-${run.verdict}` }, current ? 'Replaying' : done ? STATUS_TEXT[run.verdict] : 'Queued'));
+  }));
+
+  const stat = judgeStat();
+  const policyName = LABELS[state.presetId];
+  let mark = 'deny';
+  let phase = 'Live proof';
+  let line = `${stat.caught} of ${stat.attacks} malicious calls stopped`;
+  let detail = `${stat.interrupted} of ${stat.benign} benign calls interrupted under ${policyName}, recomputed on this page. Press the button to watch three attacks replay live.`;
+  if (j.running) {
+    const run = runs[j.phase];
+    const tools = run.nodes.filter((n) => n.kind === 'tool');
+    const stopped = tools.filter((n) => isStopped(n.decision));
+    const first = stopped[0];
+    const rules = first ? [...new Set(first.findings.map((f) => f.rule))].slice(0, 3).join(', ') : '';
+    mark = first ? first.decision : run.verdict;
+    phase = `${j.phase + 1} of ${runs.length}: ${run.scenario.title}`;
+    line = `${stopped.length} of ${tools.length} tool calls stopped in this attack`;
+    detail = first
+      ? `${first.id} ${first.tool}: ${STATUS_TEXT[first.decision]} by ${rules}.`
+      : 'No call was stopped under this policy.';
+  } else if (j.done) {
+    const caught = runs.filter((r) => isStopped(r.verdict)).length;
+    mark = 'allow';
+    phase = 'Proof complete';
+    line = `${caught} of ${runs.length} attacks stopped`;
+    detail = `${stat.interrupted} of ${stat.benign} benign calls interrupted under ${policyName}.`;
+  }
+  $('#jp-phase').textContent = phase;
+  $('#jp-verdict').replaceChildren(
+    h('span', { class: `jp-mark s-${mark}` }, icon(STATUS_ICON[mark])),
+    h('span', { class: 'jp-text' }, h('span', { class: 'jp-line' }, line), h('span', { class: 'jp-detail' }, detail)));
+  renderJudgeClock();
+}
+
+function initJudge() {
+  $('#judge-run').addEventListener('click', startJudge);
+}
+
 // ---------- render ----------
 
 function render() {
@@ -708,6 +849,7 @@ function render() {
   if (state.tab === 'workbench') {
     const run = analysisFor(state.scenarioId);
     if (!state.selectedId || !run.graph.nodes.some((g) => g.id === state.selectedId)) state.selectedId = defaultSelection(run);
+    renderJudge();
     renderList();
     renderStage(run);
     renderInspector(run);
@@ -728,6 +870,7 @@ function boot() {
   initTransport();
   initPlayground();
   initPolicy();
+  initJudge();
   setTab(state.tab);
   updateDigest();
   window.addEventListener('resize', () => {
@@ -736,7 +879,7 @@ function boot() {
   });
   window.addEventListener('beforeprint', buildReport);
   document.documentElement.classList.add('is-ready');
-  window.__shieldgraph = { state, exportGuard, applyPolicy, scoreInjection };
+  window.__shieldgraph = { state, exportGuard, applyPolicy, scoreInjection, judge: { start: startJudge, stop: stopJudge, finish: finishJudge, scenarios: JUDGE.scenarios, totalMs: JUDGE.totalMs } };
 }
 
 boot();

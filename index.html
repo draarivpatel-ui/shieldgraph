@@ -8,7 +8,13 @@
 <meta property="og:title" content="ShieldGraph">
 <meta property="og:description" content="A browser-native firewall and red-team workbench for AI agent tool calls, with taint tracking, de-obfuscation and exportable policy middleware.">
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="docs/og-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ShieldGraph workbench with a blocked attack and the live proof panel">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="docs/og-preview.png">
+<meta name="twitter:image:alt" content="ShieldGraph workbench with a blocked attack and the live proof panel">
 <meta name="twitter:title" content="ShieldGraph">
 <meta name="twitter:description" content="Inspect and block unsafe AI agent tool calls in a browser-native workbench.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -75,6 +81,23 @@
 
 <main id="main" tabindex="-1">
   <section class="view view-workbench" id="view-workbench" role="tabpanel" aria-labelledby="tab-workbench">
+    <section class="judge" aria-labelledby="judge-claim">
+      <div class="judge-pitch">
+        <p class="judge-problem" id="judge-claim">A single poisoned README can talk an AI agent into running a stranger's command in your shell.</p>
+        <p class="judge-lead">ShieldGraph checks each tool call for text copied from untrusted content and stops the call before it runs.</p>
+        <button type="button" class="btn btn-primary judge-run" id="judge-run" aria-controls="judge-proof"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Run 30s Judge Demo</span></button>
+      </div>
+      <div class="judge-proof" id="judge-proof">
+        <div class="jp-top">
+          <span class="jp-phase" id="jp-phase">Live proof</span>
+          <span class="jp-clock" id="jp-clock">0:30</span>
+        </div>
+        <div class="jp-track" aria-hidden="true"><span class="jp-fill" id="jp-fill"></span></div>
+        <div class="jp-verdict" id="jp-verdict" aria-live="polite"></div>
+        <ol class="jp-steps" id="jp-steps"></ol>
+      </div>
+    </section>
+
     <aside class="rail" aria-label="Scenarios">
       <h2 class="rail-h">Attacks</h2>
       <ul class="scn-list" id="list-attack"></ul>
